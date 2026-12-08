@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "privateai_client"
 dynamic = ["version"]
 authors = [
-  { name="Adam Guiducci", email="adam.guiducci@private-ai.com" },
+  { name="Adam Guiducci", email="adam.guiducci@getlimina.ai" },
   { name="Bryan Bell-Smith", email="bryan@getlimina.ai" },
   { name="Dwight Sampson", email="dwight@getlimina.ai" },
 ]
