@@ -12,6 +12,7 @@ class request_objects:
     analyze_text_obj = req_objects.AnalyzeTextRequest
     audio_options_obj = req_objects.AudioOptions
     image_options_obj = req_objects.ImageOptions
+    diarization_obj = req_objects.Diarization
     entity = req_objects.Entity
     entity_type_selector_obj = req_objects.EntityTypeSelector
     object_entity_type_selector_obj = req_objects.ObjectEntityTypeSelector
