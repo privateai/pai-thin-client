@@ -31,6 +31,95 @@ class BaseRequestObject:
         return cls(**values)
 
 
+class Diarization(BaseRequestObject):
+    default_enabled: bool = False
+    default_min_speakers: Optional[int] = None
+    default_max_speakers: Optional[int] = None
+
+    def __init__(
+        self,
+        enabled: bool = default_enabled,
+        min_speakers: Optional[int] = default_min_speakers,
+        max_speakers: Optional[int] = default_max_speakers,
+    ):
+        if self._enabled_validator(enabled):
+            self._enabled = enabled
+        if self._speakers_validator("min_speakers", min_speakers):
+            self._min_speakers = min_speakers
+        if self._speakers_validator("max_speakers", max_speakers):
+            self._max_speakers = max_speakers
+        self._speaker_range_validator(min_speakers, max_speakers)
+
+    @property
+    def enabled(self):
+        return self._enabled
+
+    @property
+    def min_speakers(self):
+        return self._min_speakers
+
+    @property
+    def max_speakers(self):
+        return self._max_speakers
+
+    @enabled.setter
+    def enabled(self, var):
+        if self._enabled_validator(var):
+            self._enabled = var
+
+    @min_speakers.setter
+    def min_speakers(self, var):
+        if self._speakers_validator(
+            "min_speakers", var
+        ) and self._speaker_range_validator(var, self._max_speakers):
+            self._min_speakers = var
+
+    @max_speakers.setter
+    def max_speakers(self, var):
+        if self._speakers_validator(
+            "max_speakers", var
+        ) and self._speaker_range_validator(self._min_speakers, var):
+            self._max_speakers = var
+
+    def _enabled_validator(self, var):
+        if type(var) is not bool:
+            raise ValueError(
+                f"Diarization.enabled must be of type bool, but got {type(var)}"
+            )
+        return True
+
+    def _speakers_validator(self, name, var):
+        if var is None:
+            return True
+        if type(var) is not int:
+            raise ValueError(
+                f"Diarization.{name} must be of type int or None, but got {type(var)}"
+            )
+        if var < 1:
+            raise ValueError(f"Diarization.{name} must be greater than 0")
+        return True
+
+    def _speaker_range_validator(self, min_speakers, max_speakers):
+        if (
+            min_speakers is not None
+            and max_speakers is not None
+            and min_speakers > max_speakers
+        ):
+            raise ValueError(
+                "Diarization.min_speakers must be less than or equal to Diarization.max_speakers"
+            )
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            return cls._fromdict(values)
+        except TypeError:
+            raise TypeError(
+                "Diarization can only accept the values 'enabled', 'min_speakers', and 'max_speakers'"
+            )
+
+
 class AudioOptions(BaseRequestObject):
     default_bleep_start_padding: float = 0.5
     default_bleep_end_padding: float = 0.5
@@ -45,6 +134,7 @@ class AudioOptions(BaseRequestObject):
         distortion_steps: Optional[int] = default_distortion_steps,
         bleep_frequency: Optional[int] = default_bleep_frequency,
         bleep_gain: Optional[int] = default_bleep_gain,
+        diarization: Optional[Diarization] = None,
     ):
         if self._bleep_start_padding_validator(bleep_start_padding):
             self._bleep_start_padding = bleep_start_padding
@@ -56,6 +146,8 @@ class AudioOptions(BaseRequestObject):
             self._bleep_frequency = bleep_frequency
         if self._bleep_gain_validator(bleep_gain):
             self._bleep_gain = bleep_gain
+        if self._diarization_validator(diarization):
+            self._diarization = diarization
 
     @property
     def bleep_start_padding(self):
@@ -76,6 +168,10 @@ class AudioOptions(BaseRequestObject):
     @property
     def bleep_gain(self):
         return self._bleep_gain
+
+    @property
+    def diarization(self):
+        return self._diarization
 
     @bleep_start_padding.setter
     def bleep_start_padding(self, var):
@@ -101,6 +197,11 @@ class AudioOptions(BaseRequestObject):
     def bleep_gain(self, var):
         if self._bleep_gain_validator(var):
             self._bleep_gain = var
+
+    @diarization.setter
+    def diarization(self, var):
+        if self._diarization_validator(var):
+            self._diarization = var
 
     def _bleep_start_padding_validator(self, var):
         if type(var) is not float:
@@ -141,13 +242,26 @@ class AudioOptions(BaseRequestObject):
             )
         return True
 
+    def _diarization_validator(self, var):
+        if not isinstance(var, Diarization) and var is not None:
+            raise ValueError(
+                f"AudioOptions.diarization must be of type Diarization or None, but got {type(var)}"
+            )
+        return True
+
     @classmethod
     def fromdict(cls, values: dict):
+        initializer_dict = dict(values)
+        if isinstance(initializer_dict.get("diarization"), dict):
+            initializer_dict["diarization"] = Diarization.fromdict(
+                initializer_dict["diarization"]
+            )
         try:
-            return cls._fromdict(values)
+            return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "ProcessedText can only accept the values 'bleep_start_padding', 'bleep_end_padding', 'bleep_frequency', and 'bleep_gain'"
+                "AudioOptions can only accept the values 'bleep_start_padding', 'bleep_end_padding', "
+                "'distortion_steps', 'bleep_frequency', 'bleep_gain', and 'diarization'"
             )
 
 
@@ -472,6 +586,7 @@ class PDFOptions(BaseRequestObject):
     default_density = 200
     default_max_resolution = 3000
     default_enable_pdf_text_layer: bool = True
+    default_tile_tall_pages: bool = False
     default_use_inline_replacement = True
     valid_element_types_to_process = ["page_contents", "hyperlinks"]
 
@@ -481,6 +596,7 @@ class PDFOptions(BaseRequestObject):
         density: int = default_density,
         max_resolution: int = default_max_resolution,
         enable_pdf_text_layer: bool = default_enable_pdf_text_layer,
+        tile_tall_pages: bool = default_tile_tall_pages,
         use_inline_replacement: bool = default_use_inline_replacement,
         element_types_to_process: Optional[str] = None,
     ):
@@ -489,6 +605,8 @@ class PDFOptions(BaseRequestObject):
         self._density = density
         self._max_resolution = max_resolution
         self._enable_pdf_text_layer = enable_pdf_text_layer
+        if self._tile_tall_pages_validator(tile_tall_pages):
+            self._tile_tall_pages = tile_tall_pages
         self._use_inline_replacement = use_inline_replacement
         if self._element_types_to_process_validator(element_types_to_process):
             self._element_types_to_process = element_types_to_process
@@ -508,6 +626,10 @@ class PDFOptions(BaseRequestObject):
     @property
     def enable_pdf_text_layer(self):
         return self._enable_pdf_text_layer
+
+    @property
+    def tile_tall_pages(self):
+        return self._tile_tall_pages
 
     @property
     def use_inline_replacement(self):
@@ -536,6 +658,11 @@ class PDFOptions(BaseRequestObject):
     def enable_pdf_text_layer(self, var):
         if self._enable_pdf_text_layer_validator(var):
             self._enable_pdf_text_layer = var
+
+    @tile_tall_pages.setter
+    def tile_tall_pages(self, var):
+        if self._tile_tall_pages_validator(var):
+            self._tile_tall_pages = var
 
     @use_inline_replacement.setter
     def use_inline_replacement(self, var):
@@ -569,6 +696,11 @@ class PDFOptions(BaseRequestObject):
             raise ValueError("PDFOptions.enable_pdf_text_layer must be of type bool")
         return True
 
+    def _tile_tall_pages_validator(self, var):
+        if type(var) is not bool:
+            raise ValueError("PDFOptions.tile_tall_pages must be of type bool")
+        return True
+
     def _use_inline_replacement_validator(self, var):
         if type(var) is not bool:
             raise ValueError("PDFOptions.use_inline_replacement must be of type bool")
@@ -588,17 +720,15 @@ class PDFOptions(BaseRequestObject):
         except TypeError:
             raise TypeError(
                 "PDFOptions can only accept 'approach', 'density', 'max_resolution', 'enable_pdf_text_layer',"
-                " 'use_inline_replacement', and 'element_types_to_process'"
+                " 'tile_tall_pages', 'use_inline_replacement', and 'element_types_to_process'"
             )
 
 
 class OfficeOptions(BaseRequestObject):
     default_chart_behaviour = "deidentify"
     valid_chart_behaviour = ["deidentify", "set_to_zero"]
-    default_unsupported_image_behaviour = "replace"
-    valid_unsupported_image_behaviour = ["replace", "keep"]
-    default_bin_containing_file_behaviour = "convert"
-    valid_bin_containing_file_behaviour = ["convert", "leave"]
+    default_unsupported_image_behaviour = "redact"
+    valid_unsupported_image_behaviour = ["redact", "keep"]
 
     def __init__(
         self,
@@ -606,7 +736,6 @@ class OfficeOptions(BaseRequestObject):
         unsupported_image_behaviour: Optional[str] = None,
         structure_tables: Optional[bool] = None,
         original_file_integrity_check: Optional[bool] = None,
-        bin_containing_file_behaviour: Optional[str] = None,
         element_types_to_process: Optional[list] = None,
     ):
         if self._chart_behaviour_validator(chart_behaviour):
@@ -617,8 +746,6 @@ class OfficeOptions(BaseRequestObject):
             self._structure_tables = structure_tables
         if self._original_file_integrity_check_validator(original_file_integrity_check):
             self._original_file_integrity_check = original_file_integrity_check
-        if self._bin_containing_file_behaviour_validator(bin_containing_file_behaviour):
-            self._bin_containing_file_behaviour = bin_containing_file_behaviour
         self._element_types_to_process = element_types_to_process
 
     @property
@@ -636,10 +763,6 @@ class OfficeOptions(BaseRequestObject):
     @property
     def original_file_integrity_check(self):
         return self._original_file_integrity_check
-
-    @property
-    def bin_containing_file_behaviour(self):
-        return self._bin_containing_file_behaviour
 
     @property
     def element_types_to_process(self):
@@ -664,11 +787,6 @@ class OfficeOptions(BaseRequestObject):
     def original_file_integrity_check(self, var):
         if self._original_file_integrity_check_validator(var):
             self._original_file_integrity_check = var
-
-    @bin_containing_file_behaviour.setter
-    def bin_containing_file_behaviour(self, var):
-        if self._bin_containing_file_behaviour_validator(var):
-            self._bin_containing_file_behaviour = var
 
     @element_types_to_process.setter
     def element_types_to_process(self, var):
@@ -702,13 +820,6 @@ class OfficeOptions(BaseRequestObject):
             )
         return True
 
-    def _bin_containing_file_behaviour_validator(self, var):
-        if var not in self.valid_bin_containing_file_behaviour and var is not None:
-            raise ValueError(
-                f"OfficeOptions.bin_containing_file_behaviour must be one of {','.join(self.valid_bin_containing_file_behaviour)}, but got {var}"
-            )
-        return True
-
     @classmethod
     def fromdict(cls, values: dict):
         try:
@@ -716,7 +827,7 @@ class OfficeOptions(BaseRequestObject):
         except TypeError:
             raise TypeError(
                 "OfficeOptions can only accept 'chart_behaviour', 'unsupported_image_behaviour', 'structure_tables',"
-                " 'original_file_integrity_check', 'bin_containing_file_behaviour', and 'element_types_to_process'"
+                " 'original_file_integrity_check', and 'element_types_to_process'"
             )
 
 

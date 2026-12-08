@@ -643,6 +643,7 @@ def test_pdf_options_default_initializer():
     assert pdf_options.max_resolution == 3000
     assert pdf_options.enable_pdf_text_layer is True
     assert pdf_options.approach == "standard"
+    assert pdf_options.tile_tall_pages is False
     assert pdf_options.use_inline_replacement is True
 
 
@@ -652,6 +653,7 @@ def test_pdf_options_initializer():
         max_resolution=500,
         enable_pdf_text_layer=False,
         approach="auto",
+        tile_tall_pages=True,
         use_inline_replacement=False,
         element_types_to_process="page_contents",
     )
@@ -659,6 +661,7 @@ def test_pdf_options_initializer():
     assert pdf_options.max_resolution == 500
     assert pdf_options.enable_pdf_text_layer is False
     assert pdf_options.approach == "auto"
+    assert pdf_options.tile_tall_pages is True
     assert pdf_options.use_inline_replacement is False
     assert pdf_options.element_types_to_process == "page_contents"
 
@@ -670,6 +673,7 @@ def test_pdf_options_initialize_fromdict():
             "max_resolution": 500,
             "enable_pdf_text_layer": True,
             "approach": "auto",
+            "tile_tall_pages": True,
             "use_inline_replacement": True,
             "element_types_to_process": "page_contents",
         }
@@ -678,6 +682,7 @@ def test_pdf_options_initialize_fromdict():
     assert pdf_options.max_resolution == 500
     assert pdf_options.enable_pdf_text_layer is True
     assert pdf_options.approach == "auto"
+    assert pdf_options.tile_tall_pages is True
     assert pdf_options.use_inline_replacement is True
     assert pdf_options.element_types_to_process == "page_contents"
 
@@ -685,7 +690,7 @@ def test_pdf_options_initialize_fromdict():
 def test_pdf_options_invalid_initialize_fromdict():
     error_msg = (
         "PDFOptions can only accept 'approach', 'density', 'max_resolution', 'enable_pdf_text_layer',"
-        " 'use_inline_replacement', and 'element_types_to_process'"
+        " 'tile_tall_pages', 'use_inline_replacement', and 'element_types_to_process'"
     )
     with pytest.raises(TypeError) as excinfo:
         PDFOptions.fromdict({"density": 300, "max_resolution": 500, "junk": "value"})
@@ -702,6 +707,8 @@ def test_pdf_options_setters():
     assert pdf_options.enable_pdf_text_layer is False
     pdf_options.approach = "enhanced"
     assert pdf_options.approach == "enhanced"
+    pdf_options.tile_tall_pages = True
+    assert pdf_options.tile_tall_pages is True
     pdf_options.use_inline_replacement = False
     assert pdf_options.use_inline_replacement is False
     pdf_options.element_types_to_process = "hyperlinks"
@@ -780,12 +787,29 @@ def test_pdf_options_enable_pdf_text_layer_validator():
     assert error_msg in str(excinfo.value)
 
 
+def test_pdf_options_tile_tall_pages_initialize_validator():
+    error_msg = "PDFOptions.tile_tall_pages must be of type bool"
+    with pytest.raises(ValueError) as excinfo:
+        PDFOptions(tile_tall_pages="junk")
+    assert error_msg in str(excinfo.value)
+
+
+def test_pdf_options_tile_tall_pages_validator():
+    error_msg = "PDFOptions.tile_tall_pages must be of type bool"
+    pdf_options = PDFOptions()
+    with pytest.raises(ValueError) as excinfo:
+        pdf_options.tile_tall_pages = "junk"
+    assert error_msg in str(excinfo.value)
+    assert pdf_options.tile_tall_pages is False
+
+
 def test_pdf_options_to_dict():
     pdf_options = PDFOptions().to_dict()
     assert pdf_options["density"] == 200
     assert pdf_options["max_resolution"] == 3000
     assert pdf_options["enable_pdf_text_layer"] is True
     assert pdf_options["approach"] == "standard"
+    assert pdf_options["tile_tall_pages"] is False
     assert pdf_options["use_inline_replacement"] is True
     with pytest.raises(KeyError):
         pdf_options["element_types_to_process"]
@@ -798,7 +822,6 @@ def test_office_options_default_initializer():
     assert office_options.unsupported_image_behaviour is None
     assert office_options.structure_tables is None
     assert office_options.original_file_integrity_check is None
-    assert office_options.bin_containing_file_behaviour is None
     assert office_options.element_types_to_process is None
     assert office_options.to_dict() == {}
 
@@ -809,14 +832,12 @@ def test_office_options_initializer():
         unsupported_image_behaviour="keep",
         structure_tables=True,
         original_file_integrity_check=False,
-        bin_containing_file_behaviour="leave",
         element_types_to_process=["page_contents"],
     )
     assert office_options.chart_behaviour == "set_to_zero"
     assert office_options.unsupported_image_behaviour == "keep"
     assert office_options.structure_tables is True
     assert office_options.original_file_integrity_check is False
-    assert office_options.bin_containing_file_behaviour == "leave"
     assert office_options.element_types_to_process == ["page_contents"]
 
 
@@ -824,32 +845,29 @@ def test_office_options_initialize_fromdict():
     office_options = OfficeOptions.fromdict(
         {
             "chart_behaviour": "deidentify",
-            "unsupported_image_behaviour": "replace",
+            "unsupported_image_behaviour": "redact",
             "structure_tables": False,
             "original_file_integrity_check": True,
-            "bin_containing_file_behaviour": "convert",
             "element_types_to_process": ["page_contents"],
         }
     )
     assert office_options.chart_behaviour == "deidentify"
-    assert office_options.unsupported_image_behaviour == "replace"
+    assert office_options.unsupported_image_behaviour == "redact"
     assert office_options.structure_tables is False
     assert office_options.original_file_integrity_check is True
-    assert office_options.bin_containing_file_behaviour == "convert"
     assert office_options.element_types_to_process == ["page_contents"]
 
 
 def test_office_options_invalid_initialize_fromdict():
     error_msg = (
         "OfficeOptions can only accept 'chart_behaviour', 'unsupported_image_behaviour', 'structure_tables',"
-        " 'original_file_integrity_check', 'bin_containing_file_behaviour', and 'element_types_to_process'"
+        " 'original_file_integrity_check', and 'element_types_to_process'"
     )
     with pytest.raises(TypeError) as excinfo:
         OfficeOptions.fromdict(
             {
                 "chart_behaviour": "deidentify",
-                "unsupported_image_behaviour": "replace",
-                "bin_containing_file_behaviour": "convert",
+                "unsupported_image_behaviour": "redact",
                 "junk": "value",
             }
         )
@@ -859,21 +877,18 @@ def test_office_options_invalid_initialize_fromdict():
 def test_office_options_setters():
     office_options = OfficeOptions(
         chart_behaviour="deidentify",
-        unsupported_image_behaviour="replace",
-        bin_containing_file_behaviour="convert",
+        unsupported_image_behaviour="redact",
     )
     office_options.chart_behaviour = "set_to_zero"
     office_options.unsupported_image_behaviour = "keep"
     office_options.structure_tables = True
     office_options.original_file_integrity_check = True
-    office_options.bin_containing_file_behaviour = "leave"
     office_options.element_types_to_process = ["page_contents"]
 
     assert office_options.chart_behaviour == "set_to_zero"
     assert office_options.unsupported_image_behaviour == "keep"
     assert office_options.structure_tables is True
     assert office_options.original_file_integrity_check is True
-    assert office_options.bin_containing_file_behaviour == "leave"
     assert office_options.element_types_to_process == ["page_contents"]
 
 
@@ -882,19 +897,17 @@ def test_office_options_chart_behaviour_validator():
     with pytest.raises(ValueError) as excinfo:
         OfficeOptions(
             chart_behaviour="junk",
-            unsupported_image_behaviour="replace",
-            bin_containing_file_behaviour="convert",
+            unsupported_image_behaviour="redact",
         )
     assert error_msg in str(excinfo.value)
 
 
 def test_office_options_unsupported_image_behaviour_validator():
-    error_msg = "OfficeOptions.unsupported_image_behaviour must be one of replace,keep, but got junk"
+    error_msg = "OfficeOptions.unsupported_image_behaviour must be one of redact,keep, but got junk"
     with pytest.raises(ValueError) as excinfo:
         OfficeOptions(
             chart_behaviour="deidentify",
             unsupported_image_behaviour="junk",
-            bin_containing_file_behaviour="convert",
         )
     assert error_msg in str(excinfo.value)
 
@@ -904,9 +917,8 @@ def test_office_options_structure_tables_validator():
     with pytest.raises(TypeError) as excinfo:
         OfficeOptions(
             chart_behaviour="deidentify",
-            unsupported_image_behaviour="replace",
+            unsupported_image_behaviour="redact",
             structure_tables="junk",
-            bin_containing_file_behaviour="convert",
         )
     assert error_msg in str(excinfo.value)
 
@@ -918,20 +930,8 @@ def test_office_options_original_file_integrity_check_validator():
     with pytest.raises(TypeError) as excinfo:
         OfficeOptions(
             chart_behaviour="deidentify",
-            unsupported_image_behaviour="replace",
+            unsupported_image_behaviour="redact",
             original_file_integrity_check="junk",
-            bin_containing_file_behaviour="convert",
-        )
-    assert error_msg in str(excinfo.value)
-
-
-def test_office_options_bin_containing_file_behaviour_validator():
-    error_msg = "OfficeOptions.bin_containing_file_behaviour must be one of convert,leave, but got junk"
-    with pytest.raises(ValueError) as excinfo:
-        OfficeOptions(
-            chart_behaviour="deidentify",
-            unsupported_image_behaviour="replace",
-            bin_containing_file_behaviour="junk",
         )
     assert error_msg in str(excinfo.value)
 
@@ -941,16 +941,134 @@ def test_office_options_to_dict():
         chart_behaviour="deidentify",
         unsupported_image_behaviour="keep",
         structure_tables=True,
-        bin_containing_file_behaviour="leave",
     ).to_dict()
     assert office_options["chart_behaviour"] == "deidentify"
     assert office_options["unsupported_image_behaviour"] == "keep"
     assert office_options["structure_tables"] is True
-    assert office_options["bin_containing_file_behaviour"] == "leave"
     with pytest.raises(KeyError):
         office_options["original_file_integrity_check"]
     with pytest.raises(KeyError):
         office_options["element_types_to_process"]
+
+
+# Diarization Tests
+def test_diarization_default_initializer():
+    diarization = Diarization()
+    assert diarization.enabled is False
+    assert diarization.min_speakers is None
+    assert diarization.max_speakers is None
+    assert diarization.to_dict() == {"enabled": False}
+
+
+def test_diarization_initializer():
+    diarization = Diarization(enabled=True, min_speakers=2, max_speakers=4)
+    assert diarization.enabled is True
+    assert diarization.min_speakers == 2
+    assert diarization.max_speakers == 4
+
+
+def test_diarization_equal_min_max_speakers():
+    diarization = Diarization(enabled=True, min_speakers=3, max_speakers=3)
+    assert diarization.min_speakers == 3
+    assert diarization.max_speakers == 3
+
+
+def test_diarization_initialize_fromdict():
+    diarization = Diarization.fromdict(
+        {"enabled": True, "min_speakers": 1, "max_speakers": 5}
+    )
+    assert diarization.enabled is True
+    assert diarization.min_speakers == 1
+    assert diarization.max_speakers == 5
+
+
+def test_diarization_invalid_initialize_fromdict():
+    error_msg = "Diarization can only accept the values 'enabled', 'min_speakers', and 'max_speakers'"
+    with pytest.raises(TypeError) as excinfo:
+        Diarization.fromdict({"enabled": True, "junk": "value"})
+    assert error_msg in str(excinfo.value)
+
+
+def test_diarization_setters():
+    diarization = Diarization()
+    diarization.enabled = True
+    diarization.min_speakers = 2
+    diarization.max_speakers = 6
+    assert diarization.enabled is True
+    assert diarization.min_speakers == 2
+    assert diarization.max_speakers == 6
+
+    diarization.min_speakers = None
+    diarization.max_speakers = None
+    assert diarization.min_speakers is None
+    assert diarization.max_speakers is None
+
+
+def test_diarization_enabled_validator():
+    error_msg = "Diarization.enabled must be of type bool, but got <class 'str'>"
+    with pytest.raises(ValueError) as excinfo:
+        Diarization(enabled="junk")
+    assert error_msg in str(excinfo.value)
+
+    diarization = Diarization()
+    with pytest.raises(ValueError) as excinfo:
+        diarization.enabled = "junk"
+    assert error_msg in str(excinfo.value)
+
+
+@pytest.mark.parametrize("field", ["min_speakers", "max_speakers"])
+def test_diarization_speakers_type_validator(field):
+    error_msg = (
+        f"Diarization.{field} must be of type int or None, but got <class 'str'>"
+    )
+    with pytest.raises(ValueError) as excinfo:
+        Diarization(**{field: "junk"})
+    assert error_msg in str(excinfo.value)
+
+    diarization = Diarization()
+    with pytest.raises(ValueError) as excinfo:
+        setattr(diarization, field, 2.5)
+    assert f"Diarization.{field} must be of type int or None" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("field", ["min_speakers", "max_speakers"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_diarization_speakers_positive_validator(field, value):
+    error_msg = f"Diarization.{field} must be greater than 0"
+    with pytest.raises(ValueError) as excinfo:
+        Diarization(**{field: value})
+    assert error_msg in str(excinfo.value)
+
+    diarization = Diarization()
+    with pytest.raises(ValueError) as excinfo:
+        setattr(diarization, field, value)
+    assert error_msg in str(excinfo.value)
+
+
+def test_diarization_speaker_range_validator():
+    error_msg = "Diarization.min_speakers must be less than or equal to Diarization.max_speakers"
+    with pytest.raises(ValueError) as excinfo:
+        Diarization(enabled=True, min_speakers=5, max_speakers=2)
+    assert error_msg in str(excinfo.value)
+
+    diarization = Diarization(enabled=True, min_speakers=2, max_speakers=4)
+    with pytest.raises(ValueError) as excinfo:
+        diarization.min_speakers = 5
+    assert error_msg in str(excinfo.value)
+    assert diarization.min_speakers == 2
+
+    with pytest.raises(ValueError) as excinfo:
+        diarization.max_speakers = 1
+    assert error_msg in str(excinfo.value)
+    assert diarization.max_speakers == 4
+
+
+def test_diarization_to_dict():
+    diarization = Diarization(enabled=True, max_speakers=3).to_dict()
+    assert diarization["enabled"] is True
+    assert diarization["max_speakers"] == 3
+    with pytest.raises(KeyError):
+        diarization["min_speakers"]
 
 
 # Audio Options Tests
@@ -961,6 +1079,7 @@ def test_audio_options_default_initializer():
     assert audio_options.distortion_steps == 0
     assert audio_options.bleep_frequency == None
     assert audio_options.bleep_gain == None
+    assert audio_options.diarization is None
 
 
 def test_audio_options_initializer():
@@ -1002,7 +1121,10 @@ def test_audio_options_initialize_fromdict():
 
 
 def test_audio_options_invalid_initialize_fromdict():
-    error_msg = "ProcessedText can only accept the values 'bleep_start_padding', 'bleep_end_padding', 'bleep_frequency', and 'bleep_gain'"
+    error_msg = (
+        "AudioOptions can only accept the values 'bleep_start_padding', 'bleep_end_padding', "
+        "'distortion_steps', 'bleep_frequency', 'bleep_gain', and 'diarization'"
+    )
     with pytest.raises(TypeError) as excinfo:
         AudioOptions.fromdict(
             {
@@ -1029,6 +1151,12 @@ def test_audio_options_setters():
     assert audio_options.bleep_frequency == 100
     assert audio_options.bleep_gain == -50
     assert audio_options.distortion_steps == 5
+
+    diarization = Diarization(enabled=True, max_speakers=2)
+    audio_options.diarization = diarization
+    assert audio_options.diarization is diarization
+    audio_options.diarization = None
+    assert audio_options.diarization is None
 
 
 def test_audio_options_distortion_steps_validator():
@@ -1076,6 +1204,56 @@ def test_audio_options_to_dict():
         assert audio_options["bleep_gain"] == -3
     with pytest.raises(KeyError):
         assert audio_options["bleep_frequency"] == 600
+    with pytest.raises(KeyError):
+        audio_options["diarization"]
+
+
+def test_audio_options_initializer_with_diarization():
+    diarization = Diarization(enabled=True, min_speakers=2, max_speakers=4)
+    audio_options = AudioOptions(diarization=diarization)
+    assert audio_options.diarization is diarization
+    assert audio_options.diarization.enabled is True
+    assert audio_options.diarization.min_speakers == 2
+    assert audio_options.diarization.max_speakers == 4
+
+
+def test_audio_options_initialize_fromdict_with_diarization():
+    audio_options = AudioOptions.fromdict(
+        {
+            "bleep_start_padding": 0.3,
+            "diarization": {"enabled": True, "min_speakers": 1, "max_speakers": 3},
+        }
+    )
+    assert audio_options.bleep_start_padding == 0.3
+    assert isinstance(audio_options.diarization, Diarization)
+    assert audio_options.diarization.enabled is True
+    assert audio_options.diarization.min_speakers == 1
+    assert audio_options.diarization.max_speakers == 3
+
+
+def test_audio_options_fromdict_invalid_diarization():
+    error_msg = "Diarization can only accept the values 'enabled', 'min_speakers', and 'max_speakers'"
+    with pytest.raises(TypeError) as excinfo:
+        AudioOptions.fromdict({"diarization": {"enabled": True, "junk": "value"}})
+    assert error_msg in str(excinfo.value)
+
+
+def test_audio_options_diarization_validator():
+    error_msg = "AudioOptions.diarization must be of type Diarization or None, but got <class 'dict'>"
+    with pytest.raises(ValueError) as excinfo:
+        AudioOptions(diarization={"enabled": True})
+    assert error_msg in str(excinfo.value)
+
+    with pytest.raises(ValueError) as excinfo:
+        AudioOptions().diarization = {"enabled": True}
+    assert error_msg in str(excinfo.value)
+
+
+def test_audio_options_to_dict_with_diarization():
+    audio_options = AudioOptions(
+        diarization=Diarization(enabled=True, max_speakers=3)
+    ).to_dict()
+    assert audio_options["diarization"] == {"enabled": True, "max_speakers": 3}
 
 
 # Image Options Tests
@@ -1856,7 +2034,6 @@ def test_process_file_uri_request_new_options():
     office_options = OfficeOptions(
         chart_behaviour="set_to_zero",
         unsupported_image_behaviour="keep",
-        bin_containing_file_behaviour="leave",
     )
     processed_text = ProcessedText(type="MASK")
     process_file_uri_obj = ProcessFileUriRequest(
@@ -1881,8 +2058,7 @@ def test_process_file_uri_request_new_options_fromdict():
             "uri": "this/location/right/here.docx",
             "office_options": {
                 "chart_behaviour": "deidentify",
-                "unsupported_image_behaviour": "replace",
-                "bin_containing_file_behaviour": "convert",
+                "unsupported_image_behaviour": "redact",
             },
             "processed_text": {"type": "MASK"},
             "return_processed_text": False,
@@ -2087,7 +2263,6 @@ def test_process_file_base64_request_new_options():
     office_options = OfficeOptions(
         chart_behaviour="set_to_zero",
         unsupported_image_behaviour="keep",
-        bin_containing_file_behaviour="leave",
     )
     processed_text = ProcessedText(type="MASK")
     process_file_base64_request_obj = ProcessFileBase64Request(
@@ -2117,8 +2292,7 @@ def test_process_file_base64_request_new_options_fromdict():
             "file": file.to_dict(),
             "office_options": {
                 "chart_behaviour": "deidentify",
-                "unsupported_image_behaviour": "replace",
-                "bin_containing_file_behaviour": "convert",
+                "unsupported_image_behaviour": "redact",
             },
             "processed_text": {"type": "MASK"},
             "ocr_options": {"ocr_system": "aws_textract"},
@@ -2357,8 +2531,7 @@ def test_ner_files_base64_request_initialize_fromdict():
             "pdf_options": PDFOptions(density=100).to_dict(),
             "office_options": {
                 "chart_behaviour": "deidentify",
-                "unsupported_image_behaviour": "replace",
-                "bin_containing_file_behaviour": "convert",
+                "unsupported_image_behaviour": "redact",
             },
             "ocr_options": {"ocr_system": "hybrid"},
             "enable_gibberish_detection": True,
