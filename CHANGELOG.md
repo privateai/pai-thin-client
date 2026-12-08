@@ -4,11 +4,14 @@
 - Support for synthetic replacements in analyze/text route
 - `SyntheticReplacementProcessor`: A predefined processor used to replace entities with synthetic text
 - Added the `coreference_resolution` parameter to `ProcessSyntheticText`
-- Added new `distortion_steps` parameter to `AudioOptions`
-- Added 3 new parameters to `PDFOptions`
+- Added 2 new parameters to `AudioOptions`:
+    * `distortion_steps`: specifies how the distortion will be made
+    * `diarization`: options for diarization of the audio file.
+- Added 4 new parameters to `PDFOptions`
     * `approach`: controls whether to process the PDF pages as images or as native PDF files.
     * `use_inline_replacement`: applicable for the enhanced PDF approach only. Determine whether text PII is replaced in place with the processed_text marker, or instead covered using a bounding box
     * `element_types_to_process`: applicable for the enhanced PDF approach only. Controls which elements in a PDF file are processed.
+    * `tile_tall_pages`: Indicates if pages too tall for the OCR to read in one go (over about 2400 points, 3 Letter pages, with the default density and max_resolution) are read in strips instead of full pages.
 - Added the `OfficeOptions` class to control the redaction behaviour of Office files 
 - Added the `padding_ratio` parameter to `OCROptions`
 - Added support of 4 new fields to the response of `file_base64_obj` and `file_uri_obj` objects:
@@ -27,6 +30,8 @@
 ### Changed
 - Updated the accepted languages for the `marker_language` parameter in ProcessedMarkerText
 - Updated list of selectable models in `ProcessedSyntheticText`
+- Removed `bin_containing_file_behaviour` from `OfficeOptions`
+- Updated valid values for the `unsupported_image_behaviour` parameter in `OfficeOptions`
 
 ### Fixed
 
