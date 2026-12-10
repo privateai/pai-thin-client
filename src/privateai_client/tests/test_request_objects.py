@@ -2563,7 +2563,8 @@ def test_ner_files_base64_request_enable_gibberish_detection_validator():
     error_msg = "NERFilesBased64Request.enable_gibberish_detection must be of type bool or None, but got <class 'str'>"
     with pytest.raises(TypeError) as excinfo:
         NERFilesBased64Request(
-            file="sfsfxe234jkjsdlkfnDATA", enable_gibberish_detection="junk"
+            file=File(data="sfsfxe234jkjsdlkfnDATA", content_type="application/pdf"),
+            enable_gibberish_detection="junk",
         )
     assert error_msg in str(excinfo.value)
 
@@ -2572,9 +2573,51 @@ def test_ner_files_base64_request_return_extracted_text_validator():
     error_msg = "NERFilesBased64Request.return_extracted_text must be of type bool or None, but got <class 'str'>"
     with pytest.raises(TypeError) as excinfo:
         NERFilesBased64Request(
-            file="sfsfxe234jkjsdlkfnDATA", return_extracted_text="junk"
+            file=File(data="sfsfxe234jkjsdlkfnDATA", content_type="application/pdf"),
+            return_extracted_text="junk",
         )
     assert error_msg in str(excinfo.value)
+
+
+@pytest.mark.parametrize("content_type", NER_FILES_VALID_CONTENT_TYPES)
+def test_ner_files_base64_request_valid_content_types(content_type):
+    file = File(data="sfsfxe234jkjsdlkfnDATA", content_type=content_type)
+    ner_files_base64_obj = NERFilesBased64Request(file=file)
+    assert ner_files_base64_obj.file.content_type == content_type
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "audio/mp3",
+        "application/json",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/dicom",
+    ],
+)
+def test_ner_files_base64_request_invalid_content_type(content_type):
+    error_msg = f"{content_type} is not valid. NERFilesBased64Request only supports the following file.content_type values:"
+    file = File(data="sfsfxe234jkjsdlkfnDATA", content_type=content_type)
+    with pytest.raises(ValueError) as excinfo:
+        NERFilesBased64Request(file=file)
+    assert error_msg in str(excinfo.value)
+
+
+def test_ner_files_base64_request_file_type_validator():
+    error_msg = (
+        "NERFilesBased64Request.file must be of type File, but got <class 'str'>"
+    )
+    with pytest.raises(TypeError) as excinfo:
+        NERFilesBased64Request(file="sfsfxe234jkjsdlkfnDATA")
+    assert error_msg in str(excinfo.value)
+
+
+def test_ner_files_base64_request_invalid_content_type_fromdict():
+    with pytest.raises(ValueError):
+        NERFilesBased64Request.fromdict(
+            {"file": {"data": "sfsfxe234jkjsdlkfnDATA", "content_type": "audio/mp3"}}
+        )
 
 
 def test_ner_files_base64_request_to_dict():
@@ -2680,6 +2723,60 @@ def test_ner_files_uri_request_return_extracted_text_validator():
             uri="this/location/right/here.pdf", return_extracted_text="junk"
         )
     assert error_msg in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "this/location/right/here.pdf",
+        "this/location/right/here.docx",
+        "this/location/right/here.bmp",
+        "this/location/right/here.gif",
+        "this/location/right/here.jpeg",
+        "this/location/right/here.jpg",
+        "this/location/right/here.png",
+        "this/location/right/here.tif",
+        "this/location/right/here.tiff",
+        "this/location/right/here.csv",
+        "this/location/right/here.txt",
+        "this/location/right/HERE.PDF",
+        "https://bucket.example.com/path/file.pdf?sig=abc123",
+    ],
+)
+def test_ner_files_uri_request_valid_extensions(uri):
+    ner_files_uri_obj = NERFilesUriRequest(uri=uri)
+    assert ner_files_uri_obj.uri == uri
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "this/location/right/here.mp3",
+        "this/location/right/here.wav",
+        "this/location/right/here.pptx",
+        "this/location/right/here.xlsx",
+        "this/location/right/here.doc",
+        "this/location/right/here.json",
+        "this/location/right/here",
+    ],
+)
+def test_ner_files_uri_request_invalid_extension(uri):
+    error_msg = f"{uri} is not valid. NERFilesUriRequest only supports files with the following extensions:"
+    with pytest.raises(ValueError) as excinfo:
+        NERFilesUriRequest(uri=uri)
+    assert error_msg in str(excinfo.value)
+
+
+def test_ner_files_uri_request_uri_type_validator():
+    error_msg = "NERFilesUriRequest.uri must be of type string, but got <class 'int'>"
+    with pytest.raises(TypeError) as excinfo:
+        NERFilesUriRequest(uri=12)
+    assert error_msg in str(excinfo.value)
+
+
+def test_ner_files_uri_request_invalid_extension_fromdict():
+    with pytest.raises(ValueError):
+        NERFilesUriRequest.fromdict({"uri": "this/location/right/here.mp3"})
 
 
 # Bleep Request Tests

@@ -1,6 +1,38 @@
 import inspect
+import os
 from enum import Enum
 from typing import List, Optional, Union
+from urllib.parse import urlparse
+
+NER_FILES_VALID_CONTENT_TYPES = [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/bmp",
+    "image/gif",
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/tif",
+    "image/tiff",
+    "image/x-ms-bmp",
+    "text/csv",
+    "text/plain",
+]
+
+# NERFilesUriRequest only receives a URI, so supported types are checked by extension
+NER_FILES_VALID_EXTENSIONS = [
+    ".bmp",
+    ".csv",
+    ".docx",
+    ".gif",
+    ".jpeg",
+    ".jpg",
+    ".pdf",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".txt",
+]
 
 
 class BaseRequestObject:
@@ -429,6 +461,8 @@ class File(BaseRequestObject):
         "image/tiff",
         "image/png",
         "image/bmp",
+        "image/gif",
+        "image/x-ms-bmp",
         "application/dicom",
         "audio/mp4",
         "audio/m4a",
@@ -1739,7 +1773,8 @@ class NERFilesBased64Request(BaseRequestObject):
         enable_gibberish_detection: Optional[bool] = None,
         return_extracted_text: Optional[bool] = None,
     ):
-        self.file = file
+        if self._file_validator(file):
+            self.file = file
         self.entity_detection = entity_detection
         self.object_entity_detection = object_entity_detection
         self.pdf_options = pdf_options
@@ -1752,6 +1787,18 @@ class NERFilesBased64Request(BaseRequestObject):
             self.enable_gibberish_detection = enable_gibberish_detection
         if self._return_extracted_text_validator(return_extracted_text):
             self.return_extracted_text = return_extracted_text
+
+    def _file_validator(self, var):
+        if not isinstance(var, File):
+            raise TypeError(
+                f"NERFilesBased64Request.file must be of type File, but got {type(var)}"
+            )
+        if var.content_type not in NER_FILES_VALID_CONTENT_TYPES:
+            raise ValueError(
+                f"{var.content_type} is not valid. NERFilesBased64Request only supports the following "
+                f"file.content_type values: {', '.join(NER_FILES_VALID_CONTENT_TYPES)}"
+            )
+        return True
 
     def _enable_gibberish_detection_validator(self, var):
         if not isinstance(var, bool) and var is not None:
@@ -1814,7 +1861,8 @@ class NERFilesUriRequest(BaseRequestObject):
         enable_gibberish_detection: Optional[bool] = None,
         return_extracted_text: Optional[bool] = None,
     ):
-        self.uri = uri
+        if self._uri_validator(uri):
+            self.uri = uri
         self.entity_detection = entity_detection
         self.object_entity_detection = object_entity_detection
         self.pdf_options = pdf_options
@@ -1827,6 +1875,19 @@ class NERFilesUriRequest(BaseRequestObject):
             self.enable_gibberish_detection = enable_gibberish_detection
         if self._return_extracted_text_validator(return_extracted_text):
             self.return_extracted_text = return_extracted_text
+
+    def _uri_validator(self, var):
+        if not isinstance(var, str):
+            raise TypeError(
+                f"NERFilesUriRequest.uri must be of type string, but got {type(var)}"
+            )
+        extension = os.path.splitext(urlparse(var).path)[1].lower()
+        if extension not in NER_FILES_VALID_EXTENSIONS:
+            raise ValueError(
+                f"{var} is not valid. NERFilesUriRequest only supports files with the following "
+                f"extensions: {', '.join(NER_FILES_VALID_EXTENSIONS)}"
+            )
+        return True
 
     def _enable_gibberish_detection_validator(self, var):
         if not isinstance(var, bool) and var is not None:

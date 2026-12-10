@@ -1,6 +1,7 @@
 import base64
 import os
 
+import pytest
 from dotenv import load_dotenv
 
 from ..objects import request_objects as rq
@@ -669,31 +670,26 @@ def test_ner_file_base64_entity_detection():
     assert resp.ok
 
 
+# pptx, DICOM and audio are not supported by /ner/files; the client rejects them before sending
 def test_ner_pptx_file_base64_office_options():
-    client = _get_client()
     file_obj = _get_file_obj("demo-simple.pptx", PPTX_CONTENT_TYPE)
-    request_obj = rq.ner_file_base64_obj(
-        file=file_obj,
-        office_options=rq.office_options_obj(structure_tables=True),
-    )
-    resp = client.ner_files_base64(request_object=request_obj)
-    assert resp.ok
+    with pytest.raises(ValueError, match="NERFilesBased64Request only supports"):
+        rq.ner_file_base64_obj(
+            file=file_obj,
+            office_options=rq.office_options_obj(structure_tables=True),
+        )
 
 
 def test_ner_dcm_file_base64():
-    client = _get_client()
     file_obj = _get_file_obj("demo-sequence.dcm", "application/dicom")
-    request_obj = rq.ner_file_base64_obj(file=file_obj)
-    resp = client.ner_files_base64(request_object=request_obj)
-    assert resp.ok
+    with pytest.raises(ValueError, match="NERFilesBased64Request only supports"):
+        rq.ner_file_base64_obj(file=file_obj)
 
 
 def test_ner_audio_file_base64():
-    client = _get_client()
     file_obj = _get_file_obj("test_audio.mp3", "audio/mp3")
-    request_obj = rq.ner_file_base64_obj(file=file_obj)
-    resp = client.ner_files_base64(request_object=request_obj)
-    assert resp.ok
+    with pytest.raises(ValueError, match="NERFilesBased64Request only supports"):
+        rq.ner_file_base64_obj(file=file_obj)
 
 
 def test_ner_ocr_image_file_base64():
