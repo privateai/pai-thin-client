@@ -118,8 +118,13 @@ Available requests:
 | `get_metrics()`          | `/metrics`              |
 | `get_diagnostics()`      | `/diagnostics`          |
 | `process_text()`         | `/process/text`         |
+| `reidentify_text()`      | `/process/text/reidentify` |
+| `ner_text()`             | `/ner/text`             |
+| `analyze_text()`         | `/analyze/text`         |
 | `process_files_uri()`    | `/process/files/uri`    |
 | `process_files_base64()` | `/process/files/base64` |
+| `ner_files_uri()`        | `/ner/files/uri`        |
+| `ner_files_base64()`     | `/ner/text/base64`      |
 | `bleep()`                | `/bleep`                |
 
 Requests can be made using dictionaries:
