@@ -1,6 +1,38 @@
 import inspect
+import os
 from enum import Enum
 from typing import List, Optional, Union
+from urllib.parse import urlparse
+
+NER_FILES_VALID_CONTENT_TYPES = [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/bmp",
+    "image/gif",
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/tif",
+    "image/tiff",
+    "image/x-ms-bmp",
+    "text/csv",
+    "text/plain",
+]
+
+# NERFilesUriRequest only receives a URI, so supported types are checked by extension
+NER_FILES_VALID_EXTENSIONS = [
+    ".bmp",
+    ".csv",
+    ".docx",
+    ".gif",
+    ".jpeg",
+    ".jpg",
+    ".pdf",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".txt",
+]
 
 
 class BaseRequestObject:
@@ -31,9 +63,99 @@ class BaseRequestObject:
         return cls(**values)
 
 
+class Diarization(BaseRequestObject):
+    default_enabled: bool = False
+    default_min_speakers: Optional[int] = None
+    default_max_speakers: Optional[int] = None
+
+    def __init__(
+        self,
+        enabled: bool = default_enabled,
+        min_speakers: Optional[int] = default_min_speakers,
+        max_speakers: Optional[int] = default_max_speakers,
+    ):
+        if self._enabled_validator(enabled):
+            self._enabled = enabled
+        if self._speakers_validator("min_speakers", min_speakers):
+            self._min_speakers = min_speakers
+        if self._speakers_validator("max_speakers", max_speakers):
+            self._max_speakers = max_speakers
+        self._speaker_range_validator(min_speakers, max_speakers)
+
+    @property
+    def enabled(self):
+        return self._enabled
+
+    @property
+    def min_speakers(self):
+        return self._min_speakers
+
+    @property
+    def max_speakers(self):
+        return self._max_speakers
+
+    @enabled.setter
+    def enabled(self, var):
+        if self._enabled_validator(var):
+            self._enabled = var
+
+    @min_speakers.setter
+    def min_speakers(self, var):
+        if self._speakers_validator(
+            "min_speakers", var
+        ) and self._speaker_range_validator(var, self._max_speakers):
+            self._min_speakers = var
+
+    @max_speakers.setter
+    def max_speakers(self, var):
+        if self._speakers_validator(
+            "max_speakers", var
+        ) and self._speaker_range_validator(self._min_speakers, var):
+            self._max_speakers = var
+
+    def _enabled_validator(self, var):
+        if type(var) is not bool:
+            raise ValueError(
+                f"Diarization.enabled must be of type bool, but got {type(var)}"
+            )
+        return True
+
+    def _speakers_validator(self, name, var):
+        if var is None:
+            return True
+        if type(var) is not int:
+            raise ValueError(
+                f"Diarization.{name} must be of type int or None, but got {type(var)}"
+            )
+        if var < 1:
+            raise ValueError(f"Diarization.{name} must be greater than 0")
+        return True
+
+    def _speaker_range_validator(self, min_speakers, max_speakers):
+        if (
+            min_speakers is not None
+            and max_speakers is not None
+            and min_speakers > max_speakers
+        ):
+            raise ValueError(
+                "Diarization.min_speakers must be less than or equal to Diarization.max_speakers"
+            )
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            return cls._fromdict(values)
+        except TypeError:
+            raise TypeError(
+                "Diarization can only accept the values 'enabled', 'min_speakers', and 'max_speakers'"
+            )
+
+
 class AudioOptions(BaseRequestObject):
     default_bleep_start_padding: float = 0.5
     default_bleep_end_padding: float = 0.5
+    default_distortion_steps: Optional[int] = 0
     default_bleep_frequency: Optional[int] = None
     default_bleep_gain: Optional[int] = None
 
@@ -41,17 +163,23 @@ class AudioOptions(BaseRequestObject):
         self,
         bleep_start_padding: float = default_bleep_start_padding,
         bleep_end_padding: float = default_bleep_end_padding,
+        distortion_steps: Optional[int] = default_distortion_steps,
         bleep_frequency: Optional[int] = default_bleep_frequency,
         bleep_gain: Optional[int] = default_bleep_gain,
+        diarization: Optional[Diarization] = None,
     ):
         if self._bleep_start_padding_validator(bleep_start_padding):
             self._bleep_start_padding = bleep_start_padding
         if self._bleep_end_padding_validator(bleep_end_padding):
             self._bleep_end_padding = bleep_end_padding
+        if self._distortion_steps_validator(distortion_steps):
+            self._distortion_steps = distortion_steps
         if self._bleep_frequency_validator(bleep_frequency):
             self._bleep_frequency = bleep_frequency
         if self._bleep_gain_validator(bleep_gain):
             self._bleep_gain = bleep_gain
+        if self._diarization_validator(diarization):
+            self._diarization = diarization
 
     @property
     def bleep_start_padding(self):
@@ -62,12 +190,20 @@ class AudioOptions(BaseRequestObject):
         return self._bleep_end_padding
 
     @property
+    def distortion_steps(self):
+        return self._distortion_steps
+
+    @property
     def bleep_frequency(self):
         return self._bleep_frequency
 
     @property
     def bleep_gain(self):
         return self._bleep_gain
+
+    @property
+    def diarization(self):
+        return self._diarization
 
     @bleep_start_padding.setter
     def bleep_start_padding(self, var):
@@ -79,6 +215,11 @@ class AudioOptions(BaseRequestObject):
         if self._bleep_end_padding_validator(var):
             self._bleep_end_padding = var
 
+    @distortion_steps.setter
+    def distortion_steps(self, var):
+        if self._distortion_steps_validator(var):
+            self._distortion_steps = var
+
     @bleep_frequency.setter
     def bleep_frequency(self, var):
         if self._bleep_frequency_validator(var):
@@ -88,6 +229,11 @@ class AudioOptions(BaseRequestObject):
     def bleep_gain(self, var):
         if self._bleep_gain_validator(var):
             self._bleep_gain = var
+
+    @diarization.setter
+    def diarization(self, var):
+        if self._diarization_validator(var):
+            self._diarization = var
 
     def _bleep_start_padding_validator(self, var):
         if type(var) is not float:
@@ -107,6 +253,13 @@ class AudioOptions(BaseRequestObject):
             raise ValueError("AudioOptions.bleep_end_padding must be positive")
         return True
 
+    def _distortion_steps_validator(self, var):
+        if type(var) is not int and var is not None:
+            raise ValueError(
+                f"AudioOptions.distortion_steps must be of type int or None, but got {type(var)}"
+            )
+        return True
+
     def _bleep_frequency_validator(self, var):
         if type(var) is not int and var is not None:
             raise ValueError(
@@ -121,13 +274,26 @@ class AudioOptions(BaseRequestObject):
             )
         return True
 
+    def _diarization_validator(self, var):
+        if not isinstance(var, Diarization) and var is not None:
+            raise ValueError(
+                f"AudioOptions.diarization must be of type Diarization or None, but got {type(var)}"
+            )
+        return True
+
     @classmethod
     def fromdict(cls, values: dict):
+        initializer_dict = dict(values)
+        if isinstance(initializer_dict.get("diarization"), dict):
+            initializer_dict["diarization"] = Diarization.fromdict(
+                initializer_dict["diarization"]
+            )
         try:
-            return cls._fromdict(values)
+            return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "ProcessedText can only accept the values 'bleep_start_padding', 'bleep_end_padding', 'bleep_frequency', and 'bleep_gain'"
+                "AudioOptions can only accept the values 'bleep_start_padding', 'bleep_end_padding', "
+                "'distortion_steps', 'bleep_frequency', 'bleep_gain', and 'diarization'"
             )
 
 
@@ -295,6 +461,8 @@ class File(BaseRequestObject):
         "image/tiff",
         "image/png",
         "image/bmp",
+        "image/gif",
+        "image/x-ms-bmp",
         "application/dicom",
         "audio/mp4",
         "audio/m4a",
@@ -447,19 +615,39 @@ class FilterSelector(BaseRequestObject):
 
 
 class PDFOptions(BaseRequestObject):
+    default_approach = "standard"
+    valid_approaches = ["auto", "standard", "enhanced"]
     default_density = 200
     default_max_resolution = 3000
     default_enable_pdf_text_layer: bool = True
+    default_tile_tall_pages: bool = False
+    default_use_inline_replacement = True
+    valid_element_types_to_process = ["page_contents", "hyperlinks"]
 
     def __init__(
         self,
+        approach: str = default_approach,
         density: int = default_density,
         max_resolution: int = default_max_resolution,
         enable_pdf_text_layer: bool = default_enable_pdf_text_layer,
+        tile_tall_pages: bool = default_tile_tall_pages,
+        use_inline_replacement: bool = default_use_inline_replacement,
+        element_types_to_process: Optional[str] = None,
     ):
+        if self._approach_validator(approach):
+            self._approach = approach
         self._density = density
         self._max_resolution = max_resolution
         self._enable_pdf_text_layer = enable_pdf_text_layer
+        if self._tile_tall_pages_validator(tile_tall_pages):
+            self._tile_tall_pages = tile_tall_pages
+        self._use_inline_replacement = use_inline_replacement
+        if self._element_types_to_process_validator(element_types_to_process):
+            self._element_types_to_process = element_types_to_process
+
+    @property
+    def approach(self):
+        return self._approach
 
     @property
     def density(self):
@@ -472,6 +660,23 @@ class PDFOptions(BaseRequestObject):
     @property
     def enable_pdf_text_layer(self):
         return self._enable_pdf_text_layer
+
+    @property
+    def tile_tall_pages(self):
+        return self._tile_tall_pages
+
+    @property
+    def use_inline_replacement(self):
+        return self._use_inline_replacement
+
+    @property
+    def element_types_to_process(self):
+        return self._element_types_to_process
+
+    @approach.setter
+    def approach(self, var):
+        if self._approach_validator(var):
+            self._approach = var
 
     @density.setter
     def density(self, var):
@@ -488,6 +693,28 @@ class PDFOptions(BaseRequestObject):
         if self._enable_pdf_text_layer_validator(var):
             self._enable_pdf_text_layer = var
 
+    @tile_tall_pages.setter
+    def tile_tall_pages(self, var):
+        if self._tile_tall_pages_validator(var):
+            self._tile_tall_pages = var
+
+    @use_inline_replacement.setter
+    def use_inline_replacement(self, var):
+        if self._use_inline_replacement_validator(var):
+            self._use_inline_replacement = var
+
+    @element_types_to_process.setter
+    def element_types_to_process(self, var):
+        if self._element_types_to_process_validator(var):
+            self._element_types_to_process = var
+
+    def _approach_validator(self, var):
+        if var not in self.valid_approaches:
+            raise ValueError(
+                f"PDFOptions.approach must be one of {','.join(self.valid_approaches)}, but got {var}"
+            )
+        return True
+
     def _density_validator(self, var):
         if type(var) is not int:
             raise ValueError("PDFOptions.density must be of type int and >0")
@@ -503,41 +730,20 @@ class PDFOptions(BaseRequestObject):
             raise ValueError("PDFOptions.enable_pdf_text_layer must be of type bool")
         return True
 
-    @classmethod
-    def fromdict(cls, values: dict):
-        try:
-            return cls._fromdict(values)
-        except TypeError:
-            raise TypeError(
-                "PDFOptions can only accept 'density', 'max_resolution' and 'enable_pdf_text_layer'"
-            )
+    def _tile_tall_pages_validator(self, var):
+        if type(var) is not bool:
+            raise ValueError("PDFOptions.tile_tall_pages must be of type bool")
+        return True
 
+    def _use_inline_replacement_validator(self, var):
+        if type(var) is not bool:
+            raise ValueError("PDFOptions.use_inline_replacement must be of type bool")
+        return True
 
-class OCROptions(BaseRequestObject):
-    default_ocr_system = "paddleocr"
-    VALID_OCR_SYSTEM = [
-        "azure_computer_vision",
-        "azure_doc_intelligence",
-        "hybrid",
-        "paddleocr",
-    ]
-
-    def __init__(self, ocr_system: str = default_ocr_system):
-        self._ocr_system = ocr_system
-
-    @property
-    def ocr_system(self):
-        return self._ocr_system
-
-    @ocr_system.setter
-    def ocr_system(self, var):
-        if self._ocr_system_validator(var):
-            self._ocr_system = var
-
-    def _ocr_system_validator(self, var):
-        if var not in self.VALID_OCR_SYSTEM:
+    def _element_types_to_process_validator(self, var):
+        if var not in self.valid_element_types_to_process and var is not None:
             raise ValueError(
-                f"OCROptions.ocr_system must be one of {','.join(self.VALID_OCR_SYSTEM)}, but got {var}"
+                f"PDFOptions.element_types_to_process must be one of {','.join(self.valid_element_types_to_process)}, but got {var}"
             )
         return True
 
@@ -546,7 +752,182 @@ class OCROptions(BaseRequestObject):
         try:
             return cls._fromdict(values)
         except TypeError:
-            raise TypeError("OCROptions can only accept 'ocr_system'")
+            raise TypeError(
+                "PDFOptions can only accept 'approach', 'density', 'max_resolution', 'enable_pdf_text_layer',"
+                " 'tile_tall_pages', 'use_inline_replacement', and 'element_types_to_process'"
+            )
+
+
+class OfficeOptions(BaseRequestObject):
+    default_chart_behaviour = "deidentify"
+    valid_chart_behaviour = ["deidentify", "set_to_zero"]
+    default_unsupported_image_behaviour = "redact"
+    valid_unsupported_image_behaviour = ["redact", "keep"]
+
+    def __init__(
+        self,
+        chart_behaviour: Optional[str] = None,
+        unsupported_image_behaviour: Optional[str] = None,
+        structure_tables: Optional[bool] = None,
+        original_file_integrity_check: Optional[bool] = None,
+        element_types_to_process: Optional[list] = None,
+    ):
+        if self._chart_behaviour_validator(chart_behaviour):
+            self._chart_behaviour = chart_behaviour
+        if self._unsupported_image_behaviour_validator(unsupported_image_behaviour):
+            self._unsupported_image_behaviour = unsupported_image_behaviour
+        if self._structure_tables_validator(structure_tables):
+            self._structure_tables = structure_tables
+        if self._original_file_integrity_check_validator(original_file_integrity_check):
+            self._original_file_integrity_check = original_file_integrity_check
+        self._element_types_to_process = element_types_to_process
+
+    @property
+    def chart_behaviour(self):
+        return self._chart_behaviour
+
+    @property
+    def unsupported_image_behaviour(self):
+        return self._unsupported_image_behaviour
+
+    @property
+    def structure_tables(self):
+        return self._structure_tables
+
+    @property
+    def original_file_integrity_check(self):
+        return self._original_file_integrity_check
+
+    @property
+    def element_types_to_process(self):
+        return self._element_types_to_process
+
+    @chart_behaviour.setter
+    def chart_behaviour(self, var):
+        if self._chart_behaviour_validator(var):
+            self._chart_behaviour = var
+
+    @unsupported_image_behaviour.setter
+    def unsupported_image_behaviour(self, var):
+        if self._unsupported_image_behaviour_validator(var):
+            self._unsupported_image_behaviour = var
+
+    @structure_tables.setter
+    def structure_tables(self, var):
+        if self._structure_tables_validator(var):
+            self._structure_tables = var
+
+    @original_file_integrity_check.setter
+    def original_file_integrity_check(self, var):
+        if self._original_file_integrity_check_validator(var):
+            self._original_file_integrity_check = var
+
+    @element_types_to_process.setter
+    def element_types_to_process(self, var):
+        self._element_types_to_process = var
+
+    def _chart_behaviour_validator(self, var):
+        if var not in self.valid_chart_behaviour and var is not None:
+            raise ValueError(
+                f"OfficeOptions.chart_behaviour must be one of {','.join(self.valid_chart_behaviour)}, but got {var}"
+            )
+        return True
+
+    def _unsupported_image_behaviour_validator(self, var):
+        if var not in self.valid_unsupported_image_behaviour and var is not None:
+            raise ValueError(
+                f"OfficeOptions.unsupported_image_behaviour must be one of {','.join(self.valid_unsupported_image_behaviour)}, but got {var}"
+            )
+        return True
+
+    def _structure_tables_validator(self, var):
+        if type(var) is not bool and var is not None:
+            raise TypeError(
+                "OfficeOptions.structure_tables must be of type bool or None"
+            )
+        return True
+
+    def _original_file_integrity_check_validator(self, var):
+        if type(var) is not bool and var is not None:
+            raise TypeError(
+                "OfficeOptions.original_file_integrity_check must be of type bool or None"
+            )
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            return cls._fromdict(values)
+        except TypeError:
+            raise TypeError(
+                "OfficeOptions can only accept 'chart_behaviour', 'unsupported_image_behaviour', 'structure_tables',"
+                " 'original_file_integrity_check', and 'element_types_to_process'"
+            )
+
+
+class OCROptions(BaseRequestObject):
+    default_ocr_system = "paddleocr"
+    VALID_OCR_SYSTEM = [
+        "aws_textract",
+        "azure_computer_vision",
+        "azure_doc_intelligence",
+        "hybrid",
+        "paddleocr",
+    ]
+    valid_ocr_sys_enable_options = ["paddleocr", "hybrid"]
+    default_padding_ratio = 0.15
+
+    def __init__(
+        self,
+        ocr_system: str = default_ocr_system,
+        padding_ratio: Optional[float] = default_padding_ratio,
+    ):
+        self._ocr_system = ocr_system
+        self._padding_ratio = None
+        if (
+            self._padding_ratio_validator(padding_ratio)
+            and ocr_system in self.valid_ocr_sys_enable_options
+        ):
+            self._padding_ratio = padding_ratio
+
+    @property
+    def ocr_system(self):
+        return self._ocr_system
+
+    @property
+    def padding_ratio(self):
+        return self._padding_ratio
+
+    @ocr_system.setter
+    def ocr_system(self, var):
+        if self._ocr_system_validator(var):
+            self._ocr_system = var
+
+    @padding_ratio.setter
+    def padding_ratio(self, var):
+        if self._padding_ratio_validator(var):
+            self._padding_ratio = var
+
+    def _ocr_system_validator(self, var):
+        if var not in self.VALID_OCR_SYSTEM:
+            raise ValueError(
+                f"OCROptions.ocr_system must be one of {','.join(self.VALID_OCR_SYSTEM)}, but got {var}"
+            )
+        return True
+
+    def _padding_ratio_validator(self, var):
+        if not isinstance(var, float) and var is not None:
+            raise TypeError("OCROptions.padding_ratio must be of type float or None")
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            return cls._fromdict(values)
+        except TypeError:
+            raise TypeError(
+                "OCROptions can only accept 'ocr_system' and 'padding_ratio'"
+            )
 
 
 class ObjectEntityTypeSelector(BaseRequestObject):
@@ -604,7 +985,23 @@ class ProcessedMarkerText(BaseRequestObject):
         "UNIQUE_HASHED_ENTITY_TYPE",
     ]
     default_marker_language = "en"
-    valid_marker_languages = ["auto", "en", "fr", "de", "ja", "ko", "nl", "ru", "uk"]
+    valid_marker_languages = [
+        "auto",
+        "nl",
+        "en",
+        "fr",
+        "de",
+        "hi",
+        "it",
+        "ja",
+        "ko",
+        "zh",
+        "pt",
+        "ru",
+        "es",
+        "tl",
+        "uk",
+    ]
     default_coreference_resolution = "heuristics"
     valid_coreference_resolutions = ["heuristics", "model_prediction", "combined"]
 
@@ -708,29 +1105,52 @@ class SyntheticAccuracy(Enum):
     STANDARD = "standard"
     STANDARD_MULTILINGUAL = "standard_multilingual"
     STANDARD_AUTOMATIC = "standard_automatic"
+    STANDARD_HIGH_MULTILINGUAL = "standard_high_multilingual"
+    HIGH_MULTILINGUAL = "high_multilingual"
 
 
 class ProcessedSyntheticText(BaseRequestObject):
     attributes = ["_synthetic_entity_accuracy"]
+    default_coreference_resolution = "heuristics"
+    valid_coreference_resolutions = ["heuristics", "model_prediction", "combined"]
 
     def __init__(
         self,
+        coreference_resolution: str = default_coreference_resolution,
         synthetic_entity_accuracy: str = SyntheticAccuracy.STANDARD_AUTOMATIC.value,
     ):
         for attribute in ProcessedMarkerText.attributes + ProcessedMaskText.attributes:
             delattr(self, attribute) if hasattr(self, attribute) else False
         self._type = "SYNTHETIC"
+        if self._coreference_resolution_validator(coreference_resolution):
+            self._coreference_resolution = coreference_resolution
         if self._synthetic_entity_accuracy_validator(synthetic_entity_accuracy):
             self._synthetic_entity_accuracy = synthetic_entity_accuracy
+
+    @property
+    def coreference_resolution(self):
+        return self._coreference_resolution
 
     @property
     def synthetic_entity_accuracy(self):
         return self._synthetic_entity_accuracy
 
+    @coreference_resolution.setter
+    def coreference_resolution(self, var):
+        if self._coreference_resolution_validator(var):
+            self._coreference_resolution = var
+
     @synthetic_entity_accuracy.setter
     def synthetic_entity_accuracy(self, var):
         if self._synthetic_entity_accuracy_validator(var):
             self._synthetic_entity_accuracy = var
+
+    def _coreference_resolution_validator(self, var):
+        if var not in self.valid_coreference_resolutions:
+            raise ValueError(
+                f"{var} is not valid. ProcessedText.coreference_resolution can only be one of the following: {', '.join(self.valid_coreference_resolutions)}"
+            )
+        return True
 
     def _synthetic_entity_accuracy_validator(self, var):
         valid_values = [e.value for e in SyntheticAccuracy]
@@ -738,6 +1158,7 @@ class ProcessedSyntheticText(BaseRequestObject):
             raise ValueError(
                 f"{var} is not valid. Synthetic Entity Accuracy can only accept values {', '.join(valid_values)}"
             )
+        return True
 
 
 class ProcessedText(ProcessedMarkerText, ProcessedMaskText, ProcessedSyntheticText):
@@ -1137,11 +1558,13 @@ class NerTextRequest(BaseRequestObject):
         link_batch: Optional[bool] = None,
         entity_detection: Optional[EntityDetection] = None,
         project_id: Optional[str] = None,
+        enable_gibberish_detection: Optional[bool] = None,
     ):
         self.text = text
         self.link_batch = link_batch
         self.entity_detection = entity_detection
         self.project_id = project_id
+        self.enable_gibberish_detection = enable_gibberish_detection
 
     @classmethod
     def fromdict(cls, values: dict):
@@ -1155,7 +1578,7 @@ class NerTextRequest(BaseRequestObject):
             return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "NerTextRequest can only accept the values 'text', 'link_batch' and 'entity_detection'"
+                "NerTextRequest can only accept the values 'text', 'link_batch', 'entity_detection', 'project_id' and 'enable_gibberish_detection'"
             )
 
 
@@ -1206,19 +1629,33 @@ class ProcessFileUriRequest(BaseRequestObject):
         entity_detection: Optional[EntityDetection] = None,
         object_entity_detection: Optional[ObjectEntityDetection] = None,
         pdf_options: Optional[PDFOptions] = None,
+        office_options: Optional[OfficeOptions] = None,
         audio_options: Optional[AudioOptions] = None,
         image_options: Optional[ImageOptions] = None,
+        processed_text: Optional[ProcessedText] = None,
         project_id: Optional[str] = None,
         ocr_options: Optional[OCROptions] = None,
+        return_processed_text: Optional[bool] = None,
     ):
         self.uri = uri
         self.entity_detection = entity_detection
         self.object_entity_detection = object_entity_detection
         self.pdf_options = pdf_options
+        self.office_options = office_options
         self.audio_options = audio_options
         self.image_options = image_options
+        self.processed_text = processed_text
         self.project_id = project_id
         self.ocr_options = ocr_options
+        if self._return_processed_text_validator(return_processed_text):
+            self.return_processed_text = return_processed_text
+
+    def _return_processed_text_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"ProcessFileUriRequest.return_processed_text must be of type bool or None, but got {type(var)}"
+            )
+        return True
 
     @classmethod
     def fromdict(cls, values: dict):
@@ -1231,18 +1668,24 @@ class ProcessFileUriRequest(BaseRequestObject):
                     initializer_dict[key] = ObjectEntityDetection.fromdict(value)
                 elif key == "pdf_options":
                     initializer_dict[key] = PDFOptions.fromdict(value)
+                elif key == "office_options":
+                    initializer_dict[key] = OfficeOptions.fromdict(value)
                 elif key == "audio_options":
                     initializer_dict[key] = AudioOptions.fromdict(value)
                 elif key == "image_options":
                     initializer_dict[key] = ImageOptions.fromdict(value)
                 elif key == "ocr_options":
                     initializer_dict[key] = OCROptions.fromdict(value)
+                elif key == "processed_text":
+                    initializer_dict[key] = ProcessedText.fromdict(value)
                 else:
                     initializer_dict[key] = value
             return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "ProcessFileUriRequest can only accept the values 'uri', 'entity_detection', 'object_entity_detection', 'pdf_options', 'audio_options', 'image_options' and 'ocr_options'"
+                "ProcessFileUriRequest can only accept the values 'uri', 'entity_detection', 'object_entity_detection', "
+                "'pdf_options', 'office_options', 'audio_options', 'image_options', 'processed_text', 'project_id', "
+                "'ocr_options' and 'return_processed_text'"
             )
 
 
@@ -1253,19 +1696,33 @@ class ProcessFileBase64Request(BaseRequestObject):
         entity_detection: Optional[EntityDetection] = None,
         object_entity_detection: Optional[ObjectEntityDetection] = None,
         pdf_options: Optional[PDFOptions] = None,
+        office_options: Optional[OfficeOptions] = None,
         audio_options: Optional[AudioOptions] = None,
         image_options: Optional[ImageOptions] = None,
+        processed_text: Optional[ProcessedText] = None,
         project_id: Optional[str] = None,
         ocr_options: Optional[OCROptions] = None,
+        return_processed_text: Optional[bool] = None,
     ):
         self.file = file
         self.entity_detection = entity_detection
         self.object_entity_detection = object_entity_detection
         self.pdf_options = pdf_options
+        self.office_options = office_options
         self.audio_options = audio_options
         self.image_options = image_options
+        self.processed_text = processed_text
         self.project_id = project_id
         self.ocr_options = ocr_options
+        if self._return_processed_text_validator(return_processed_text):
+            self.return_processed_text = return_processed_text
+
+    def _return_processed_text_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"ProcessFileBase64Request.return_processed_text must be of type bool or None, but got {type(var)}"
+            )
+        return True
 
     @classmethod
     def fromdict(cls, values: dict):
@@ -1280,10 +1737,14 @@ class ProcessFileBase64Request(BaseRequestObject):
                     initializer_dict[key] = ObjectEntityDetection.fromdict(value)
                 elif key == "pdf_options":
                     initializer_dict[key] = PDFOptions.fromdict(value)
-                elif key == "audio_options":
-                    initializer_dict[key] = AudioOptions.fromdict(value)
+                elif key == "office_options":
+                    initializer_dict[key] = OfficeOptions.fromdict(value)
                 elif key == "image_options":
                     initializer_dict[key] = ImageOptions.fromdict(value)
+                elif key == "audio_options":
+                    initializer_dict[key] = AudioOptions.fromdict(value)
+                elif key == "processed_text":
+                    initializer_dict[key] = ProcessedText.fromdict(value)
                 elif key == "ocr_options":
                     initializer_dict[key] = OCROptions.fromdict(value)
                 else:
@@ -1291,7 +1752,184 @@ class ProcessFileBase64Request(BaseRequestObject):
             return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "ProcessFileBase64Request can only accept the values 'file', 'entity_detection', 'object_entity_detection', 'pdf_options', 'audio_options', 'image_options' and 'ocr_options'"
+                "ProcessFileBase64Request can only accept the values 'file', 'entity_detection', 'object_entity_detection', "
+                "'pdf_options', 'office_options', 'audio_options', 'image_options', 'processed_text', 'project_id', "
+                "'ocr_options' and 'return_processed_text'"
+            )
+
+
+class NERFilesBased64Request(BaseRequestObject):
+    def __init__(
+        self,
+        file: File,
+        entity_detection: Optional[EntityDetection] = None,
+        object_entity_detection: Optional[ObjectEntityDetection] = None,
+        pdf_options: Optional[PDFOptions] = None,
+        office_options: Optional[OfficeOptions] = None,
+        image_options: Optional[ImageOptions] = None,
+        audio_options: Optional[AudioOptions] = None,
+        project_id: Optional[str] = None,
+        ocr_options: Optional[OCROptions] = None,
+        enable_gibberish_detection: Optional[bool] = None,
+        return_extracted_text: Optional[bool] = None,
+    ):
+        if self._file_validator(file):
+            self.file = file
+        self.entity_detection = entity_detection
+        self.object_entity_detection = object_entity_detection
+        self.pdf_options = pdf_options
+        self.office_options = office_options
+        self.image_options = image_options
+        self.audio_options = audio_options
+        self.project_id = project_id
+        self.ocr_options = ocr_options
+        if self._enable_gibberish_detection_validator(enable_gibberish_detection):
+            self.enable_gibberish_detection = enable_gibberish_detection
+        if self._return_extracted_text_validator(return_extracted_text):
+            self.return_extracted_text = return_extracted_text
+
+    def _file_validator(self, var):
+        if not isinstance(var, File):
+            raise TypeError(
+                f"NERFilesBased64Request.file must be of type File, but got {type(var)}"
+            )
+        if var.content_type not in NER_FILES_VALID_CONTENT_TYPES:
+            raise ValueError(
+                f"{var.content_type} is not valid. NERFilesBased64Request only supports the following "
+                f"file.content_type values: {', '.join(NER_FILES_VALID_CONTENT_TYPES)}"
+            )
+        return True
+
+    def _enable_gibberish_detection_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"NERFilesBased64Request.enable_gibberish_detection must be of type bool or None, but got {type(var)}"
+            )
+        return True
+
+    def _return_extracted_text_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"NERFilesBased64Request.return_extracted_text must be of type bool or None, but got {type(var)}"
+            )
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            initializer_dict = {}
+            for key, value in values.items():
+                if key == "file":
+                    initializer_dict[key] = File.fromdict(value)
+                elif key == "entity_detection":
+                    initializer_dict[key] = EntityDetection.fromdict(value)
+                elif key == "object_entity_detection":
+                    initializer_dict[key] = ObjectEntityDetection.fromdict(value)
+                elif key == "pdf_options":
+                    initializer_dict[key] = PDFOptions.fromdict(value)
+                elif key == "office_options":
+                    initializer_dict[key] = OfficeOptions.fromdict(value)
+                elif key == "image_options":
+                    initializer_dict[key] = ImageOptions.fromdict(value)
+                elif key == "audio_options":
+                    initializer_dict[key] = AudioOptions.fromdict(value)
+                elif key == "ocr_options":
+                    initializer_dict[key] = OCROptions.fromdict(value)
+                else:
+                    initializer_dict[key] = value
+            return cls._fromdict(initializer_dict)
+        except TypeError:
+            raise TypeError(
+                "NERFilesBased64Request can only accept the values 'file', 'entity_detection', 'object_entity_detection', "
+                "'pdf_options', 'office_options', 'image_options', 'audio_options', 'project_id', "
+                "'ocr_options', 'enable_gibberish_detection' and 'return_extracted_text'"
+            )
+
+
+class NERFilesUriRequest(BaseRequestObject):
+    def __init__(
+        self,
+        uri: str,
+        entity_detection: Optional[EntityDetection] = None,
+        object_entity_detection: Optional[ObjectEntityDetection] = None,
+        pdf_options: Optional[PDFOptions] = None,
+        office_options: Optional[OfficeOptions] = None,
+        image_options: Optional[ImageOptions] = None,
+        audio_options: Optional[AudioOptions] = None,
+        project_id: Optional[str] = None,
+        ocr_options: Optional[OCROptions] = None,
+        enable_gibberish_detection: Optional[bool] = None,
+        return_extracted_text: Optional[bool] = None,
+    ):
+        if self._uri_validator(uri):
+            self.uri = uri
+        self.entity_detection = entity_detection
+        self.object_entity_detection = object_entity_detection
+        self.pdf_options = pdf_options
+        self.office_options = office_options
+        self.image_options = image_options
+        self.audio_options = audio_options
+        self.project_id = project_id
+        self.ocr_options = ocr_options
+        if self._enable_gibberish_detection_validator(enable_gibberish_detection):
+            self.enable_gibberish_detection = enable_gibberish_detection
+        if self._return_extracted_text_validator(return_extracted_text):
+            self.return_extracted_text = return_extracted_text
+
+    def _uri_validator(self, var):
+        if not isinstance(var, str):
+            raise TypeError(
+                f"NERFilesUriRequest.uri must be of type string, but got {type(var)}"
+            )
+        extension = os.path.splitext(urlparse(var).path)[1].lower()
+        if extension not in NER_FILES_VALID_EXTENSIONS:
+            raise ValueError(
+                f"{var} is not valid. NERFilesUriRequest only supports files with the following "
+                f"extensions: {', '.join(NER_FILES_VALID_EXTENSIONS)}"
+            )
+        return True
+
+    def _enable_gibberish_detection_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"NERFilesUriRequest.enable_gibberish_detection must be of type bool or None, but got {type(var)}"
+            )
+        return True
+
+    def _return_extracted_text_validator(self, var):
+        if not isinstance(var, bool) and var is not None:
+            raise TypeError(
+                f"NERFilesUriRequest.return_extracted_text must be of type bool or None, but got {type(var)}"
+            )
+        return True
+
+    @classmethod
+    def fromdict(cls, values: dict):
+        try:
+            initializer_dict = {}
+            for key, value in values.items():
+                if key == "entity_detection":
+                    initializer_dict[key] = EntityDetection.fromdict(value)
+                elif key == "object_entity_detection":
+                    initializer_dict[key] = ObjectEntityDetection.fromdict(value)
+                elif key == "pdf_options":
+                    initializer_dict[key] = PDFOptions.fromdict(value)
+                elif key == "office_options":
+                    initializer_dict[key] = OfficeOptions.fromdict(value)
+                elif key == "image_options":
+                    initializer_dict[key] = ImageOptions.fromdict(value)
+                elif key == "audio_options":
+                    initializer_dict[key] = AudioOptions.fromdict(value)
+                elif key == "ocr_options":
+                    initializer_dict[key] = OCROptions.fromdict(value)
+                else:
+                    initializer_dict[key] = value
+            return cls._fromdict(initializer_dict)
+        except TypeError:
+            raise TypeError(
+                "NERFilesUriRequest can only accept the values 'uri', 'entity_detection', 'object_entity_detection', "
+                "'pdf_options', 'office_options', 'image_options', 'audio_options', 'project_id', "
+                "'ocr_options', 'enable_gibberish_detection' and 'return_extracted_text'"
             )
 
 
@@ -1335,11 +1973,13 @@ class ReidentifyTextRequest(BaseRequestObject):
         entities: List[Entity] = [],
         model: str = "",
         reidentify_sensitive_fields: bool = True,
+        project_id: Optional[str] = None,
     ):
         self.reidentify_sensitive_fields = reidentify_sensitive_fields
         self.processed_text = processed_text
         self.entities = entities
         self.model = model
+        self.project_id = project_id
 
     @classmethod
     def fromdict(cls, values: dict):
@@ -1355,5 +1995,5 @@ class ReidentifyTextRequest(BaseRequestObject):
             return cls._fromdict(initializer_dict)
         except TypeError:
             raise TypeError(
-                "ReidentifyTextRequest can only accept the values 'processed_text', 'entities', 'model' and 'reidentify_sensitive_fields'"
+                "ReidentifyTextRequest can only accept the values 'processed_text', 'entities', 'model', 'reidentify_sensitive_fields' and 'project_id'"
             )
