@@ -11,6 +11,13 @@
     * `DateComponentProcessor`: redacts selected date components (`DAY`, `MONTH`, `YEAR`), e.g. `1990-01-01` becomes `1990-01-##` when redacting the day.
 - Added post-processors for location entities (`LOCATION_ADDRESS`):
     * `AddressComponentProcessor`: redacts selected parts of an address (`LOCATION_ADDRESS_STREET`, `LOCATION_CITY`, `LOCATION_STATE`, `LOCATION_COUNTRY`, `LOCATION_ZIP`) with a fixed-length mask, e.g. `123 Fake St, Atlanta, Georgia 40234` becomes `123 Fake St, ########, Georgia ######` when redacting the city and ZIP.
+- Added post-processing of process text responses (`TextResponse`):
+    * `process_replacements()`: applies entity processors to the `processed_text` of a `TextResponse`, updating each entity's `stt_idx_processed`/`end_idx_processed` and `processed_text` in the response. Entities without a matching processor are left unchanged.
+    * `convert_to_text_response()`: converts an `AnalyzeTextResponse`, or a dict/list of dicts with a `processed_text` key, into a `TextResponse`.
+    * `reidentify_process_text()`: restores the original PII in the processed text of an `AnalyzeTextResponse` or `TextResponse`.
+    * `RehydratePIIProcessor`: a processor that puts the original entity text back in place of its replacement.
+    * Added `can_process_text_response()` to `BaseProcessor`, which shows whether a processor supports `TextResponse` post-processing.
+- Added the `convert_response` parameter to `deidentify_text()`, which also updates the `AnalyzeTextResponse` with the post-processed text and entity locations, so it can be used like a `TextResponse`.
 - Added the `coreference_resolution` parameter to `ProcessSyntheticText`
 - Added 2 new parameters to `AudioOptions`:
     * `distortion_steps`: specifies how the distortion will be made
