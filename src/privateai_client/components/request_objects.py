@@ -765,6 +765,20 @@ class OfficeOptions(BaseRequestObject):
     valid_chart_behaviour = ["deidentify", "set_to_zero"]
     default_unsupported_image_behaviour = "redact"
     valid_unsupported_image_behaviour = ["redact", "keep"]
+    valid_element_types_to_process = [
+        "paragraphs",
+        "tables",
+        "charts",
+        "hyperlinks",
+        "headers",
+        "footnotes",
+        "reviewcomments",
+        "reviewcommentauthors",
+        "smartarts",
+        "coreproperties",
+        "alttext",
+        "inkdrawings",
+    ]
 
     def __init__(
         self,
