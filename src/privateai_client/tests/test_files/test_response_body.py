@@ -1479,3 +1479,44 @@ processed_file_base64_response_1 = {
     "audio_duration": None,
     "page_count": 1,
 }
+
+
+address_response_1 = [
+    {
+        "entities": [
+            {
+                "text": "123 Fake St, Atlanta, Georgia 40234",
+                "location": {"stt_idx": 10, "end_idx": 45},
+                "best_label": "LOCATION_ADDRESS",
+                "labels": {"LOCATION_ADDRESS": 0.934, "LOCATION": 0.9145},
+                "analysis_result": {
+                    "subtypes": [
+                        {
+                            "text": "123 Fake St",
+                            "label": "LOCATION_ADDRESS_STREET",
+                            "location": {"stt_idx": 10, "end_idx": 21},
+                        },
+                        {
+                            "text": "Atlanta",
+                            "label": "LOCATION_CITY",
+                            "location": {"stt_idx": 23, "end_idx": 30},
+                        },
+                        {
+                            "text": "Georgia",
+                            "label": "LOCATION_STATE",
+                            "location": {"stt_idx": 32, "end_idx": 39},
+                        },
+                        {
+                            "text": "40234",
+                            "label": "LOCATION_ZIP",
+                            "location": {"stt_idx": 40, "end_idx": 45},
+                        },
+                    ],
+                },
+            }
+        ],
+        "entities_present": True,
+        "characters_processed": 46,
+        "languages_detected": {"en": 0.9512},
+    }
+]
