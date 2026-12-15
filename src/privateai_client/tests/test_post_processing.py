@@ -735,7 +735,6 @@ def test_deidentify_text_with_date_comp_redaction():
 ADDRESS_STREET_MASK = "########"
 ADDRESS_CITY_MASK = "########"
 ADDRESS_STATE_MASK = "#####"
-ADDRESS_COUNTRY_MASK = "#####"
 ADDRESS_ZIP_MASK = "######"
 
 
@@ -794,41 +793,24 @@ def test_address_component_processor_skips_subtypes_without_location():
 
 
 @pytest.mark.parametrize(
-    argnames=["label", "text", "text_processed"],
-    argvalues=[
-        ("LOCATION_ADDRESS_STREET", "123 Fake St", ADDRESS_STREET_MASK),
-        ("LOCATION_CITY", "Atlanta", ADDRESS_CITY_MASK),
-        ("LOCATION_STATE", "Georgia", ADDRESS_STATE_MASK),
-        ("LOCATION_COUNTRY", "USA", ADDRESS_COUNTRY_MASK),
-        ("LOCATION_ZIP", "40234", ADDRESS_ZIP_MASK),
-    ],
+    argnames="analysis_result",
+    argvalues=[None, {"subtypes": []}],
+    ids=["no_analysis_result", "no_subtypes"],
 )
-def test_address_component_processor_standalone_entity(
-    label: str, text: str, text_processed: str
-):
+def test_address_component_processor_address_without_subtypes(analysis_result):
     """
-    Location component entities found outside a full address are replaced with their mask.
+    An address without subtypes has no components to redact, so it is returned unchanged.
     """
-    processor = AddressComponentProcessor(["LOCATION_CITY"])
-    assert processor({"best_label": label, "text": text}) == text_processed
+    entity = {
+        "best_label": "LOCATION_ADDRESS",
+        "text": "123 Fake St, Atlanta, Georgia 40234",
+        "location": {"stt_idx": 10, "end_idx": 45},
+    }
+    if analysis_result is not None:
+        entity["analysis_result"] = analysis_result
 
-
-@pytest.mark.xfail(
-    raises=KeyError,
-    strict=True,
-    reason="LOCATION_ADDRESS has no entry in replacement_lens",
-)
-def test_address_component_processor_address_without_analysis_result():
-    """
-    An address without an analysis_result has no subtypes to redact individually.
-    """
     processor = AddressComponentProcessor(["LOCATION_CITY"])
-    processor(
-        {
-            "best_label": "LOCATION_ADDRESS",
-            "text": "123 Fake St, Atlanta, Georgia 40234",
-        }
-    )
+    assert processor(entity) == "123 Fake St, Atlanta, Georgia 40234"
 
 
 def test_address_component_processor_repeated_calls():
@@ -841,10 +823,6 @@ def test_address_component_processor_repeated_calls():
 
     assert processor(entity) == expected
     assert processor(entity) == expected
-    assert (
-        processor({"best_label": "LOCATION_CITY", "text": "Atlanta"})
-        == ADDRESS_CITY_MASK
-    )
 
 
 def test_address_component_processor_does_not_require_coreference_id():
@@ -874,10 +852,23 @@ def test_address_component_processor_invalid_component(redact_components: list[s
         AddressComponentProcessor(redact_components)
 
 
-@pytest.mark.parametrize(argnames="label", argvalues=["NAME", "DOB", "LOCATION"])
+@pytest.mark.parametrize(
+    argnames="label",
+    argvalues=[
+        "NAME",
+        "DOB",
+        "LOCATION",
+        # address components are only redacted as part of a LOCATION_ADDRESS
+        "LOCATION_ADDRESS_STREET",
+        "LOCATION_CITY",
+        "LOCATION_STATE",
+        "LOCATION_COUNTRY",
+        "LOCATION_ZIP",
+    ],
+)
 def test_address_component_processor_wrong_entity(label: str):
     """
-    The processor refuses to process non-address entities.
+    The processor only accepts LOCATION_ADDRESS entities.
     """
     processor = AddressComponentProcessor(["LOCATION_CITY"])
     with pytest.raises(ValueError, match="can't be applied to the"):

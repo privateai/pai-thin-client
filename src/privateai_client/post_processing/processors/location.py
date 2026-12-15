@@ -36,40 +36,35 @@ class AddressComponentProcessor(BaseProcessor):
 
     def __call__(self, entity: dict):
         """
-        Process location entities by selectively redacting certain components.
+        Process LOCATION_ADDRESS entities by selectively redacting certain components.
         """
         redact_hashs = "#"
         curr_entity = entity["best_label"]
 
-        # validate we are only processing locations
-        valid_entities_2 = list(self.valid_entities)
-        valid_entities_2.append("LOCATION_ADDRESS")
-        if curr_entity not in valid_entities_2:
+        # validate we are only processing addresses
+        if curr_entity != "LOCATION_ADDRESS":
             raise ValueError(
                 f"AddressComponentProcessor can't be applied to the {curr_entity} entity."
             )
 
-        # start processing
-        if ("analysis_result" in entity) and (curr_entity == "LOCATION_ADDRESS"):
-            offset = entity["location"]["stt_idx"]
-            text = entity["text"]
-            for subtype in sorted(
-                entity["analysis_result"]["subtypes"],
-                key=lambda s: s.get("location", {}).get("stt_idx", -1),
-                reverse=True,
-            ):
-                if subtype["label"] in self.redact_list and "location" in subtype:
-                    # track subtype markers
-                    marker_prefix = subtype["label"]
-                    replacement_text = (
-                        redact_hashs * self.replacement_lens[marker_prefix]
-                    )
+        # an address without subtypes has no components to redact
+        text = entity["text"]
+        subtypes = entity.get("analysis_result", {}).get("subtypes", [])
+        if not subtypes:
+            return text
 
-                    stt = subtype["location"]["stt_idx"] - offset
-                    end = subtype["location"]["end_idx"] - offset
-                    text = text[:stt] + f"{replacement_text}" + text[end:]
-        else:
-            marker_prefix = curr_entity
-            replacement_text = redact_hashs * self.replacement_lens[marker_prefix]
-            text = f"{replacement_text}"
+        offset = entity["location"]["stt_idx"]
+        for subtype in sorted(
+            subtypes,
+            key=lambda s: s.get("location", {}).get("stt_idx", -1),
+            reverse=True,
+        ):
+            if subtype["label"] in self.redact_list and "location" in subtype:
+                replacement_text = (
+                    redact_hashs * self.replacement_lens[subtype["label"]]
+                )
+
+                stt = subtype["location"]["stt_idx"] - offset
+                end = subtype["location"]["end_idx"] - offset
+                text = text[:stt] + replacement_text + text[end:]
         return text
