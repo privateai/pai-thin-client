@@ -455,6 +455,7 @@ class File(BaseRequestObject):
         "message/rfc822",
         "text/csv",
         "text/plain",
+        "text/xml",
         "image/jpeg",
         "image/jpg",
         "image/tif",
@@ -471,6 +472,7 @@ class File(BaseRequestObject):
         "audio/mpeg",
         "audio/wav",
         "audio/x-wav",
+        "audio/webm",
     ]
 
     def __init__(self, data: str, content_type: str):
