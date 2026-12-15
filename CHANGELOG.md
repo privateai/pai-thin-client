@@ -28,6 +28,8 @@
 - Added the `project_id` parameter to the `reidentify_text_obj` object
 
 ### Changed
+- Raised the minimum supported Python version to 3.11
+- Updated dependencies: `requests` to 2.34.2, `python-dateutil` to 4.0.0, `pyxDamerauLevenshtein` to 1.11.0
 - Updated the accepted languages for the `marker_language` parameter in ProcessedMarkerText
 - Updated list of selectable models in `ProcessedSyntheticText`
 - Removed `bin_containing_file_behaviour` from `OfficeOptions`
