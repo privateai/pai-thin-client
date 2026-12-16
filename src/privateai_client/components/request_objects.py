@@ -455,6 +455,7 @@ class File(BaseRequestObject):
         "message/rfc822",
         "text/csv",
         "text/plain",
+        "text/xml",
         "image/jpeg",
         "image/jpg",
         "image/tif",
@@ -471,6 +472,7 @@ class File(BaseRequestObject):
         "audio/mpeg",
         "audio/wav",
         "audio/x-wav",
+        "audio/webm",
     ]
 
     def __init__(self, data: str, content_type: str):
@@ -763,6 +765,20 @@ class OfficeOptions(BaseRequestObject):
     valid_chart_behaviour = ["deidentify", "set_to_zero"]
     default_unsupported_image_behaviour = "redact"
     valid_unsupported_image_behaviour = ["redact", "keep"]
+    valid_element_types_to_process = [
+        "paragraphs",
+        "tables",
+        "charts",
+        "hyperlinks",
+        "headers",
+        "footnotes",
+        "reviewcomments",
+        "reviewcommentauthors",
+        "smartarts",
+        "coreproperties",
+        "alttext",
+        "inkdrawings",
+    ]
 
     def __init__(
         self,
